@@ -1,0 +1,19 @@
+# Local hooks only (no third-party revisions to trust or pin). Add a secret scanner such as gitleaks on top.
+repos:
+  - repo: local
+    hooks:
+      - id: scaffold-check
+        name: no junk folders
+        entry: python scripts/scaffold_check.py
+        language: system
+        pass_filenames: false
+      - id: permissions-doc
+        name: PERMISSIONS.md matches the code
+        entry: python scripts/gen_docs.py --check
+        language: system
+        pass_filenames: false
+      - id: hygiene-tests
+        name: secret/DOM-sink hygiene tests
+        entry: python -m unittest tests.test_hygiene
+        language: system
+        pass_filenames: false

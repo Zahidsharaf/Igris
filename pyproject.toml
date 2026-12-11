@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "igris"
+version = "0.3.0"
+description = "Local-first, permissioned voice and text assistant for Windows with a hardened action pipeline"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["psutil>=5.9", "cryptography>=42"]
+# Lower bounds are conservative minimums, NOT tested version pins. Generate a hash-locked lockfile before
+# relying on this (see docs/DEPENDENCIES.md).
+
+[project.optional-dependencies]
+windows = ["keyring>=24", "pycaw", "comtypes", "screen-brightness-control", "mss>=9", "pywebview>=5"]
+input = ["pyautogui"]
+voice = ["numpy>=1.26", "sounddevice>=0.4.6", "faster-whisper>=1.0", "pyttsx3"]
+dev = ["playwright", "pip-audit", "bandit", "build"]
+
+[project.scripts]
+igris = "igris.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+igris = ["ui/*", "brain/prompts/*.md"]

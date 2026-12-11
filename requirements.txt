@@ -1,0 +1,4 @@
+# Runtime (all platforms). Lower bounds only; generate a hash-locked file for real use:
+#   python -m pip install pip-tools && pip-compile --generate-hashes -o requirements.lock requirements.txt
+psutil>=5.9
+cryptography>=42

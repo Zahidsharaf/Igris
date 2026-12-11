@@ -1,0 +1,8 @@
+-r requirements.txt
+keyring>=24
+pycaw
+comtypes
+screen-brightness-control
+mss>=9
+pywebview>=5
+# optional keyboard/mouse control (off by default in Igris):  pyautogui
