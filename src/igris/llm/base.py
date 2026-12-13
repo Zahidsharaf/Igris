@@ -95,11 +95,13 @@ def map_http_error(status: int, text: str, retry_after: float | None = None) -> 
 
 
 def http_json(method: str, url: str, headers: dict, body: dict | None, timeout: float) -> dict:
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"Unsupported URL scheme: {url!r}")
     data = json.dumps(body).encode("utf-8") if body is not None else None
     h = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": USER_AGENT, **headers}
     req = urllib.request.Request(url, data=data, headers=h, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310
             raw = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
         raw = e.read().decode("utf-8", errors="replace") if hasattr(e, "read") else ""
