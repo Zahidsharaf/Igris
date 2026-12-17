@@ -6,7 +6,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class Hygiene(unittest.TestCase):
     def run_script(self, *args):
-        return subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True)
+        # UTF-8, not the Windows console code page: a non-decodable byte must not kill the pipe reader.
+        return subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
 
     def test_permissions_doc_matches_the_code(self):
         r = self.run_script("scripts/gen_docs.py", "--check"); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -36,8 +38,11 @@ class Hygiene(unittest.TestCase):
         import shutil
         if not shutil.which("node"): self.skipTest("node not installed")
         for f in sorted((ROOT / "src/igris/ui").glob("*.js")):
-            r = subprocess.run(["node", "--input-type=module", "--check"], input=f.read_text(encoding="utf-8"), capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, f"{f.name}: {r.stderr}")
+            # Bytes in, bytes out. On Windows + Python 3.13, text=True encodes stdin with
+            # the console code page; a character it cannot encode kills the writer thread
+            # and communicate() then waits forever.
+            r = subprocess.run(["node", "--input-type=module", "--check"], input=f.read_bytes(), capture_output=True)
+            self.assertEqual(r.returncode, 0, f"{f.name}: {r.stderr.decode('utf-8', 'replace')}")
 
     def test_python_sources_have_no_leftover_markers_or_debug_prints(self):
         for p in (ROOT / "src").rglob("*.py"):

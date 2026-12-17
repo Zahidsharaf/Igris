@@ -139,7 +139,11 @@ class Memory(unittest.TestCase):
         for i in range(50): self.m.add(f"pinned filler fact number {i} " + "w" * 40, pinned=True)
         b = self.m.block("q", budget_chars=300)
         self.assertEqual(b.count("</memory_data>"), 1); self.assertLessEqual(len(b), 300 + 200)
-        self.assertEqual(MemoryStore(Path(self.tmp.name) / "e.db", os.urandom(32)).block("x"), "")
+        empty = MemoryStore(Path(self.tmp.name) / "e.db", os.urandom(32))
+        try:
+            self.assertEqual(empty.block("x"), "")
+        finally:
+            empty.close()
 
 
 class RemindersAndRoutines(unittest.TestCase):

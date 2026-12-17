@@ -74,4 +74,4 @@ The server listens on `127.0.0.1` only, hands out its session token only in exch
 
 ## License
 
-None included. Add one before sharing.
+Distributed under the MIT License. See [`LICENSE`](LICENSE) for details.

@@ -231,6 +231,32 @@ def main():
 _SECRET_ENV = re.compile(r"(?i)(key|token|secret|passw|credential|auth|cookie)|^IGRIS_")
 
 
+def _client_with_timeout(address, family, authkey: bytes, timeout: float):
+    """Connect and finish the HMAC handshake, but give up if it stalls.
+
+    On Windows, multiprocessing's pipe client can sit forever inside the handshake when it
+    connects before the listener calls ConnectNamedPipe. A bounded attempt lets startup retry.
+    """
+    box: dict = {}
+
+    def run():
+        try:
+            box["conn"] = Client(address, family, authkey=authkey)
+        except Exception as e:
+            box["err"] = e
+
+    t = threading.Thread(target=run, daemon=True, name="executor-connect")
+    t.start()
+    t.join(timeout)
+    if "conn" in box:
+        return box["conn"]
+    if t.is_alive():
+        raise TimeoutError("timed out connecting to the executor")
+    if "err" in box:
+        raise box["err"]
+    raise TimeoutError("timed out connecting to the executor")
+
+
 class ExecutorClient:
     def __init__(self, adapter_name: str, guard_cfg: GuardConfig, trash_dir: Path, *, inproc: bool = False,
                  log_file: Path | None = None, startup_timeout: float = 15.0):
@@ -283,7 +309,8 @@ class ExecutorClient:
             if self._proc.poll() is not None:
                 raise ExecutorError(f"Executor exited during startup (code {self._proc.returncode}).")
             try:
-                self._conn = Client(address, family, authkey=authkey)
+                remaining = deadline - time.time()
+                self._conn = _client_with_timeout(address, family, authkey, min(2.0, max(0.2, remaining)))
                 return
             except Exception as e:
                 last = e

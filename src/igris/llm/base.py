@@ -6,6 +6,7 @@ import logging
 import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -95,8 +96,10 @@ def map_http_error(status: int, text: str, retry_after: float | None = None) -> 
 
 
 def http_json(method: str, url: str, headers: dict, body: dict | None, timeout: float) -> dict:
-    if not url.startswith(("https://", "http://")):
-        raise ValueError(f"Unsupported URL scheme: {url!r}")
+    parsed = urllib.parse.urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and host in ("localhost", "127.0.0.1", "::1")):
+        raise NetworkDown("Only https URLs are called, plus http on localhost.")
     data = json.dumps(body).encode("utf-8") if body is not None else None
     h = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": USER_AGENT, **headers}
     req = urllib.request.Request(url, data=data, headers=h, method=method)

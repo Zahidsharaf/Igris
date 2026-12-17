@@ -321,7 +321,9 @@ class RoutinesAndReminders(Base):
         s, o, _ = self.post("/api/routines/night/run", {"dry_run": True}); self.assertEqual(s, 200)
         self.assertEqual([x["decision"] for x in o["steps"]], ["allow", "allow"]); self.assertEqual(self.adapter.brightness, 60)
         self.assertEqual(self.post("/api/routines/night/run", {})[0], 202)
-        wait_for(lambda: self.adapter.brightness == 25); self.assertEqual((self.adapter.brightness, self.adapter.volume), (25, 15))
+        # Brightness is applied first. Wait for both steps, or the volume assert races the second one.
+        wait_for(lambda: (self.adapter.brightness, self.adapter.volume) == (25, 15))
+        self.assertEqual((self.adapter.brightness, self.adapter.volume), (25, 15))
         self.assertEqual(self.post("/api/routines/ghost/run", {})[0], 404)
         bad = {"routines": {"x": {"steps": [{"tool": "format_disk"}]}}}; self.assertEqual(self.req("PUT", "/api/routines", bad)[0], 400)
 

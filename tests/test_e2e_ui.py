@@ -113,8 +113,9 @@ class UiE2E(unittest.TestCase):
         self.page.click(".approval >> text=Deny"); self.wait_text(".chip", "declined"); self.assertTrue(self.doomed.exists())
         self.say("get rid of doomed.txt"); self.page.wait_for_selector(".approval"); self.page.click(".approval >> text=Approve")
         self.wait_text(".chip button", "Undo"); self.assertFalse(self.doomed.exists())
-        n = len(self.page.query_selector_all(".chip button")); self.page.locator(".chip button:text-is('Undo')").last.click()
-        self.page.wait_for_function("n => document.querySelectorAll('.chip button').length < n", arg=n); self.assertEqual(self.doomed.read_text(), "bye")
+        self.page.locator(".msg").last.locator(".chip button", has_text="Undo").click()
+        self.page.wait_for_function("() => document.body.innerText.includes('Restored')", timeout=10000)
+        self.assertEqual(self.doomed.read_text(encoding="utf-8"), "bye")
 
     def test_05_prompt_injection_in_a_file_is_blocked(self):
         self.say("please read notes.txt"); self.wait_text(".note", "will not follow")
@@ -206,7 +207,11 @@ class UiE2E(unittest.TestCase):
         self.page.select_option("#set-theme", "dark"); self.page.click("#saveSettings"); self.page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'"); self.page.wait_for_timeout(900)
         self.assertEqual(self.page.evaluate("document.documentElement.dataset.theme"), "dark")
         self.page.fill("#set-daily_token_limit", "-5"); self.page.click("#saveSettings"); self.wait_text(".toast", "Invalid value for daily_token_limit")
+        old_wipe = self.page.query_selector("#wipeBtn")
         self.page.fill("#set-daily_token_limit", "0"); self.page.click("#saveSettings")
+        # Saving rebuilds the settings form. Wait until that rebuild finishes, or the click lands on a detached button.
+        self.page.wait_for_function("(el) => !el.isConnected", arg=old_wipe)
+        self.page.wait_for_selector("#wipeBtn"); self.wait_text(".toast", "Settings saved")
         self.assertTrue(self.page.is_disabled("#wipeBtn")); self.page.check("[data-wipe=memory]"); self.assertTrue(self.page.is_disabled("#wipeBtn"))
         self.page.fill("#wipeConfirm", "wipe"); self.assertTrue(self.page.is_disabled("#wipeBtn")); self.page.fill("#wipeConfirm", "WIPE"); self.assertFalse(self.page.is_disabled("#wipeBtn"))
         self.page.click("#wipeBtn"); self.wait_text(".toast", "Erased"); self.assertEqual(self.app.memory.count(), 0)

@@ -1,16 +1,30 @@
 import os, sys, threading, time, unittest
-import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
+
+# numpy builds the synthetic audio these tests listen to. Missing optional voice
+# packages must skip the module during discovery instead of aborting collection.
+try:
+    import numpy as np
+except ImportError as exc:
+    raise unittest.SkipTest("numpy is not installed") from exc
+
+try:
+    import sounddevice  # noqa: F401  (optional; tests inject a fake)
+    import faster_whisper  # noqa: F401
+    import pyttsx3  # noqa: F401
+except ImportError:
+    pass
+
+SR, FR = 16000, 480
+rng = np.random.default_rng(1)
+
 from harness import Rig, seq, tc
 from igris.audio.service import VoiceService, AWAKE_SECONDS
 from igris.audio.textfilters import find_wake_word, is_hallucination
 from igris.audio.tts import speakable
 from igris.audio.vad import EnergyVAD
 from igris.events import EventBus
-
-SR, FR = 16000, 480
-rng = np.random.default_rng(1)
 
 
 def silence(sec, level=0.003): return (rng.standard_normal(int(SR * sec)) * level).astype(np.float32)

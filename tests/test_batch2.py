@@ -82,6 +82,7 @@ class UsageAndBudget(unittest.TestCase):
     def mk(self, spent=0):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
         usage = UsageTracker(Path(t.name) / "u.db"); usage.record("remote", spent, 0)
+        self.addCleanup(usage.close)          # close before the directory is removed (Windows locks the db file)
         return usage, self._prov
 
     def _prov(self, pid, metered, text):

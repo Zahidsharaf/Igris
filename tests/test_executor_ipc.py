@@ -128,6 +128,24 @@ class WindowsPipeTests(unittest.TestCase):
 
     def tearDown(self): self.tmp.cleanup()
 
+    def _within(self, fn, timeout, what):
+        """multiprocessing's pipe client can block forever inside the handshake. Fail the test instead."""
+        box = {}
+
+        def run():
+            try:
+                box["v"] = fn()
+            except Exception as e:
+                box["e"] = e
+
+        t = threading.Thread(target=run, daemon=True)
+        t.start(); t.join(timeout)
+        if t.is_alive():
+            raise TimeoutError(what)
+        if "e" in box:
+            raise box["e"]
+        return box.get("v")
+
     def test_roundtrip_restart_and_scrubbed_start(self):
         c = ExecutorClient("fake", self.cfg, Path(self.tmp.name) / "trash"); c.start()
         try:
@@ -142,13 +160,20 @@ class WindowsPipeTests(unittest.TestCase):
         core = ExecutorCore(FakeAdapter(), GuardConfig(), Path(self.tmp.name) / "t2")
         srv = threading.Thread(target=serve, args=(addr, "AF_PIPE", key, core, None, 0.5), daemon=True); srv.start()
         time.sleep(0.5)
-        idle = open(addr, "r+b", buffering=0)                                    # connects, never answers
+        idle = self._within(lambda: open(addr, "r+b", buffering=0), 5, "idle pipe connect blocked")
         try:
-            with self.assertRaises(AuthenticationError): Client(addr, "AF_PIPE", authkey=b"not-the-key")
-            conn = Client(addr, "AF_PIPE", authkey=key)
+            with self.assertRaises(AuthenticationError):
+                self._within(lambda: Client(addr, "AF_PIPE", authkey=b"not-the-key"), 5, "wrong-key client blocked")
+            conn = self._within(lambda: Client(addr, "AF_PIPE", authkey=key), 5, "real pipe client blocked")
             conn.send_bytes(b'{"op":"ping"}'); self.assertIn(b'"ok": true', conn.recv_bytes())
             conn.send_bytes(b'{"op":"shutdown"}'); conn.recv_bytes(); conn.close()
-        finally: idle.close()
+        finally:
+            try:
+                idle.close()
+            except Exception:
+                pass
+            srv.join(3)
+        self.assertFalse(srv.is_alive())
 
 
 if __name__ == "__main__":
